@@ -63,6 +63,26 @@ QF.InitModules = function (self)
     end
 end
 
+---Carry the on/off state, hidden and added entries of a preset over to its new name
+QF.RenamePreset = function (self, old, new)
+    if self.enabledPresets[old] ~= nil then
+        self.enabledPresets[new] = self.enabledPresets[old]
+        self.enabledPresets[old] = nil
+    end
+    if self.disabledPresets[old] then
+        self.disabledPresets[new] = self.disabledPresets[new] or {}
+        for id, hidden in pairs(self.disabledPresets[old]) do
+            self.disabledPresets[new][id] = hidden
+        end
+        self.disabledPresets[old] = nil
+    end
+    for _, entry in pairs(self.data) do
+        if entry.presetName == old then
+            entry.presetName = new
+        end
+    end
+end
+
 local function init()
     if not QF.data or next(QF.data) == nil then
         QF.data = {}
@@ -71,6 +91,7 @@ local function init()
     QF.utils.addObserver(QF.settings)
     QF.utils.addObserver(QF.disabledPresets, true)
     -- Add Any setting changes here
+    QF:RenamePreset('Instance Portals', 'Portals')
 
     if (not QF.settings.welcomeShown) then
         QF:GetModule('welcome-frame'):Show()
@@ -170,7 +191,7 @@ QF.getAllSuggestions = function (self, filters, maxSuggestions, ignoreSources)
         end
         return true
     end) do
-        if (not v.isPreset) or (not preset:isAddedToData(v.presetID, v.presetName) and not preset:isDisabledPreset(v.presetName, v.presetID)) and not v.isNew then
+        if (not v.isPreset) or (not preset:isAddedToData(v.presetID, v.presetName) and not preset:isDisabledPreset(v.presetName, v.presetID) and not preset:isShownByPortals(v)) and not v.isNew then
             local eligible = true
             if (filters) then
                 for key, filter in pairs(filters) do

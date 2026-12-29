@@ -14,12 +14,34 @@ local cache = QF:GetModule('cache')
 local BUILD_TIME_BUDGET_MS = 10
 
 local PRESET_ORDER = {
-    ['Instance Portals'] = 1,
+    ['Portals'] = 1,
     ['Interface Panels'] = 2,
     ['Mounts'] = 3,
     ['Toys'] = 4,
     ['Bosses'] = 5
 }
+
+presets.houses = {} -- houseGUID -> HouseInfo
+presets.loading = {} -- List entries whose data was already requested
+
+local HOUSE_ICON = 975745
+
+---The same toy in the Toys and in the Portals preset
+local function twinOf(presetName, presetID)
+    local id = tostring(presetID)
+    if presetName == 'Toys' then return 'Portals', 'item:' .. id end
+    local itemID = presetName == 'Portals' and id:match('^item:(%d+)$')
+    if itemID then return 'Toys', tonumber(itemID) end
+end
+
+local function isOwned(self, entry)
+    if entry.type == QF.LOOKUP_TYPE.SPELL then
+        return C_SpellBook.IsSpellKnown(tonumber(entry.presetID))
+    elseif entry.type == QF.LOOKUP_TYPE.TOY then
+        return PlayerHasToy(entry.itemId)
+    end
+    return self:hasItem(entry.itemId)
+end
 
 local function addPresetInfo(data, ID, name)
     return QF.utils.shallowCloneMerge(data, {
@@ -108,8 +130,11 @@ end
 ---@param self Presets
 ---@param name string
 ---@param toyID number
+---@param presetID? string defaults to toyID
+---@param tags? string
 ---@return boolean added
-presets.addToyEntry = function (self, name, toyID)
+presets.addToyEntry = function (self, name, toyID, presetID, tags)
+    presetID = presetID or toyID
     if not C_ToyBox.IsToyUsable(toyID) then return false end
     local toyData = cache:getToyData(toyID)
     if not toyData or not toyData.toyName then
@@ -122,23 +147,187 @@ presets.addToyEntry = function (self, name, toyID)
         }
         cache:saveToyData(toyID, toyData)
     end
-    ensureBucket(name)[name .. toyID] = addPresetInfo({
+    ensureBucket(name)[name .. presetID] = addPresetInfo({
         icon = toyData.icon,
         name = toyData.toyName,
         type = QF.LOOKUP_TYPE.TOY,
-        itemId = toyData.itemID
-    }, toyID, name)
+        itemId = toyData.itemID,
+        tags = tags
+    }, presetID, name)
     return true
 end
 
 ---@param self Presets
 ---@param name string
 ---@param toyID number
-presets.addToyEntryOnLoad = function (self, name, toyID)
+---@param presetID? string
+---@param tags? string
+presets.addToyEntryOnLoad = function (self, name, toyID, presetID, tags)
     local item = Item:CreateFromItemID(toyID)
     if item:IsItemEmpty() or item:IsItemDataCached() then return end
     item:ContinueOnItemLoad(function ()
-        if self:addToyEntry(name, toyID) then
+        if self:addToyEntry(name, toyID, presetID, tags) then
+            self:announceLateEntries()
+        end
+    end)
+end
+
+---@param self Presets
+---@param name string
+---@param itemID number
+---@param presetID string
+---@param tags string
+---@return boolean added
+presets.addItemEntry = function (self, name, itemID, presetID, tags)
+    local itemName = C_Item.GetItemNameByID(itemID)
+    if not itemName then return false end
+    ensureBucket(name)[name .. presetID] = addPresetInfo({
+        icon = C_Item.GetItemIconByID(itemID),
+        name = itemName,
+        type = QF.LOOKUP_TYPE.ITEM,
+        itemId = itemID,
+        tags = tags
+    }, presetID, name)
+    return true
+end
+
+---@param self Presets
+---@param name string
+---@param itemID number
+---@param presetID string
+---@param tags string
+presets.addItemEntryOnLoad = function (self, name, itemID, presetID, tags)
+    local item = Item:CreateFromItemID(itemID)
+    if item:IsItemEmpty() or item:IsItemDataCached() then return end
+    item:ContinueOnItemLoad(function ()
+        if self:addItemEntry(name, itemID, presetID, tags) then
+            self:announceLateEntries()
+        end
+    end)
+end
+
+---In the bags or worn
+---@param self Presets
+---@param itemID number|string
+---@return boolean
+presets.hasItem = function (self, itemID)
+    return C_Item.GetItemCount(itemID) > 0 or C_Item.IsEquippedItem(itemID)
+end
+
+local function addListEntry(self, name, entry)
+    if entry.type == QF.LOOKUP_TYPE.SPELL then
+        return self:addSpellEntry(name, entry.presetID)
+    elseif entry.type == QF.LOOKUP_TYPE.TOY then
+        return self:addToyEntry(name, entry.itemId, entry.presetID, entry.tags)
+    end
+    return self:addItemEntry(name, entry.itemId, entry.presetID, entry.tags)
+end
+
+local function loadListEntry(self, name, entry)
+    if entry.type == QF.LOOKUP_TYPE.SPELL then
+        self:addSpellEntryOnLoad(name, entry.presetID)
+    elseif entry.type == QF.LOOKUP_TYPE.TOY then
+        self:addToyEntryOnLoad(name, entry.itemId, entry.presetID, entry.tags)
+    else
+        self:addItemEntryOnLoad(name, entry.itemId, entry.presetID, entry.tags)
+    end
+end
+
+local function houseText(house, several)
+    local name = 'Teleport to House'
+    if several then
+        name = name .. ' (' .. (house.neighborhoodName or house.houseName or house.plotID) .. ')'
+    end
+    local words = { 'home, housing, plot' }
+    if house.houseName then table.insert(words, house.houseName) end
+    if house.neighborhoodName then table.insert(words, house.neighborhoodName) end
+    return name, table.concat(words, ', ')
+end
+
+---@param self Presets
+---@param infos table[] HouseInfo
+presets.setHouses = function (self, infos)
+    self.houses = {}
+    for _, info in ipairs(infos) do
+        if info.houseGUID and info.neighborhoodGUID then
+            self.houses[info.houseGUID] = info
+        end
+    end
+end
+
+---@param self Presets
+---@param name string
+---@return boolean changed
+presets.syncHouses = function (self, name)
+    local bucket = ensureBucket(name)
+    local first = next(self.houses)
+    local several = first ~= nil and next(self.houses, first) ~= nil
+    local changed, wanted = false, {}
+    for guid, house in pairs(self.houses) do
+        local presetID = 'house:' .. guid
+        local key = name .. presetID
+        local entryName, tags = houseText(house, several)
+        local old = bucket[key]
+        wanted[key] = true
+        if not old or old.name ~= entryName or old.tags ~= tags then
+            bucket[key] = addPresetInfo({
+                icon = HOUSE_ICON,
+                name = entryName,
+                type = QF.LOOKUP_TYPE.HOUSE,
+                houseGUID = guid,
+                tags = tags
+            }, presetID, name)
+            changed = true
+        end
+    end
+    for key, entry in pairs(bucket) do
+        if entry.type == QF.LOOKUP_TYPE.HOUSE and not wanted[key] then
+            bucket[key] = nil
+            changed = true
+        end
+    end
+    return changed
+end
+
+---Bring a list preset in line with what the character has
+---@param self Presets
+---@param name string
+---@return boolean changed
+presets.syncList = function (self, name)
+    local bucket = ensureBucket(name)
+    local changed = false
+    for _, entry in ipairs(QF.presets[name].data) do
+        local key = name .. entry.presetID
+        if entry.always or isOwned(self, entry) then
+            if not bucket[key] then
+                if addListEntry(self, name, entry) then
+                    changed = true
+                elseif not self.loading[key] then
+                    self.loading[key] = true
+                    loadListEntry(self, name, entry)
+                end
+            end
+        elseif bucket[key] then
+            bucket[key] = nil
+            changed = true
+        end
+        self:yield()
+    end
+    if name == 'Portals' then
+        changed = self:syncHouses(name) or changed
+    end
+    return changed
+end
+
+---@param self Presets
+presets.queueSync = function (self)
+    if self._syncQueued then return end
+    self._syncQueued = true
+    C_Timer.After(0.5, function ()
+        self._syncQueued = false
+        if self._buildCo then
+            self:queueSync()
+        elseif self:syncList('Portals') then
             self:announceLateEntries()
         end
     end)
@@ -148,7 +337,9 @@ end
 presets.buildAll = function (self)
     for name, data in pairs(QF.presets) do
         local bucket = ensureBucket(name)
-        if (data.type == QF.LOOKUP_TYPE.SPELL) then
+        if data.list then
+            self:syncList(name)
+        elseif (data.type == QF.LOOKUP_TYPE.SPELL) then
             for _, spellID in pairs(data.data) do
                 if not bucket[name .. spellID] and not self:addSpellEntry(name, spellID) then
                     self:addSpellEntryOnLoad(name, spellID)
@@ -255,9 +446,23 @@ end
 ---@param presetName string
 ---@return boolean
 presets.isAddedToData = function (self, presetID, presetName)
+    local twinName, twinID = twinOf(presetName, presetID)
+    -- Portals also gives way to an own entry for the same spell or item
+    local spellID, itemID
+    if presetName == 'Portals' then
+        spellID = tonumber(presetID)
+        itemID = tonumber(tostring(presetID):match('^item:(%d+)$'))
+    end
     for _, v in pairs(QF.data) do
-        if (v.presetName and v.presetName == presetName and v.presetID ==
-                presetID) then
+        if v.presetName and ((v.presetName == presetName and v.presetID == presetID)
+                or (v.presetName == twinName and v.presetID == twinID)) then
+            return true
+        end
+        if spellID and v.type == QF.LOOKUP_TYPE.SPELL and tonumber(v.spellId) == spellID then
+            return true
+        end
+        if itemID and (v.type == QF.LOOKUP_TYPE.ITEM or v.type == QF.LOOKUP_TYPE.TOY)
+            and tonumber(v.itemId) == itemID then
             return true
         end
     end
@@ -279,9 +484,14 @@ end
 ---@param presetName string
 ---@param presetID string
 presets.showEntry = function (self, presetName, presetID)
-    if not QF.disabledPresets[presetName] then return end
-    QF.disabledPresets[presetName][presetID] = nil
-    QF.disabledPresets:SetValue(presetName, QF.disabledPresets[presetName])
+    local function show(name, id)
+        if not QF.disabledPresets[name] then return end
+        QF.disabledPresets[name][id] = nil
+        QF.disabledPresets:SetValue(name, QF.disabledPresets[name])
+    end
+    show(presetName, presetID)
+    local twinName, twinID = twinOf(presetName, presetID)
+    if twinName then show(twinName, twinID) end
 end
 
 ---Is specific preset disabled
@@ -290,8 +500,25 @@ end
 ---@param presetID string
 ---@return boolean
 presets.isDisabledPreset = function (self, presetName, presetID)
-    return QF.disabledPresets[presetName] and
-        QF.disabledPresets[presetName][presetID]
+    local function isHidden(name, id)
+        return QF.disabledPresets[name] and QF.disabledPresets[name][id]
+    end
+    local twinName, twinID = twinOf(presetName, presetID)
+    return isHidden(presetName, presetID) or (twinName and isHidden(twinName, twinID))
+end
+
+local function hasTwinBuilt(presetName, presetID)
+    local twinName, twinID = twinOf(presetName, presetID)
+    local bucket = twinName and QF.builtPresets[twinName]
+    return bucket and bucket[twinName .. twinID] ~= nil
+end
+
+---A toy that search already lists from Portals
+---@param self Presets
+---@param data table
+---@return boolean
+presets.isShownByPortals = function (self, data)
+    return data.presetName == 'Toys' and self:isEnabled('Portals') and hasTwinBuilt('Toys', data.presetID)
 end
 
 ---Entries the player has hidden
@@ -301,7 +528,8 @@ presets.getHidden = function (self)
     local hidden = {}
     for name in pairs(QF.presets) do
         for _, data in pairs(QF.builtPresets[name] or {}) do
-            if self:isDisabledPreset(name, data.presetID) then
+            if self:isDisabledPreset(name, data.presetID)
+                and not (name == 'Toys' and hasTwinBuilt(name, data.presetID)) then
                 table.insert(hidden, data)
             end
         end
@@ -354,7 +582,21 @@ end
 presets.init = function (self)
     -- Build at least initial presets
     -- Add some arbitrary delay cuz i cba
-    C_Timer.After(5, function () presets:build() end)
+    C_Timer.After(5, function ()
+        presets:build()
+
+        for _, event in ipairs({ 'BAG_UPDATE_DELAYED', 'SPELLS_CHANGED', 'TOYS_UPDATED' }) do
+            QF.handler:registerCallback(event, 'presets', function () presets:queueSync() end)
+        end
+        if not QF.IsForever() then
+            QF.handler:registerCallback('PLAYER_HOUSE_LIST_UPDATED', 'presets', function (_, infos)
+                presets:setHouses(infos)
+                presets:queueSync()
+            end)
+            -- Only once, Blizzard's housing dashboard listens to the same event
+            C_Housing.GetPlayerOwnedHouses()
+        end
+    end)
 end
 
 ---@param self Presets

@@ -34,7 +34,12 @@ QF.utils = {
                 end
             end
         end
-        table.sort(suggestions, function (a, b) return a.score < b.score end)
+        table.sort(suggestions, function (a, b)
+            if a.score ~= b.score then return a.score < b.score end
+            local first, second = a.data.name or '', b.data.name or ''
+            if #first ~= #second then return #first < #second end
+            return first:lower() < second:lower()
+        end)
         return suggestions
     end,
     isEmpty = function (t)

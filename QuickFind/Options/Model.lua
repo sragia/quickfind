@@ -21,7 +21,8 @@ local TYPE_NAMES = {
     [QF.LOOKUP_TYPE.TOY] = 'Toy',
     [QF.LOOKUP_TYPE.ITEM] = 'Item',
     [QF.LOOKUP_TYPE.MOUNT] = 'Mount',
-    [QF.LOOKUP_TYPE.LUA] = 'Script'
+    [QF.LOOKUP_TYPE.LUA] = 'Script',
+    [QF.LOOKUP_TYPE.HOUSE] = 'House'
 }
 
 local function identity(data)
@@ -31,6 +32,8 @@ local function identity(data)
         return data.itemId and 'ITEM:' .. tostring(data.itemId)
     elseif data.type == QF.LOOKUP_TYPE.MOUNT then
         return data.mountName and 'MOUNT:' .. data.mountName
+    elseif data.type == QF.LOOKUP_TYPE.HOUSE then
+        return data.houseGUID and 'HOUSE:' .. data.houseGUID
     elseif data.type == QF.LOOKUP_TYPE.LUA then
         if data.presetName then
             return 'LUA:' .. data.presetName .. ':' .. tostring(data.presetID)

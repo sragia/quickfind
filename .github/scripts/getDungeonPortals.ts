@@ -1,6 +1,6 @@
 import { parse } from 'csv-parse';
 import {} from 'lua-json';
-import { createPreset } from './createPreset';
+import { createSpellList } from './createPreset';
 
 type BuildResponseItem = {
     product: string;
@@ -71,7 +71,7 @@ async function main() {
     ));
     portals.push('1254555'); // Pit of Saron
 
-    createPreset(portals, 'Instance Portals', 'SPELL', 'Adds quick access to all Raid and Dungeon portals');
+    createSpellList(portals, 'Instance_Portals', 'getInstancePortals');
 }
 
 main()

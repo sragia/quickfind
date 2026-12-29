@@ -239,6 +239,11 @@ suggestions.GetCooldown = function (self, data)
         end
     elseif data.type == QF.LOOKUP_TYPE.ITEM or data.type == QF.LOOKUP_TYPE.TOY then
         start, duration = C_Item.GetItemCooldown(data.itemId)
+    elseif data.type == QF.LOOKUP_TYPE.HOUSE then
+        local info = C_Housing.GetVisitCooldownInfo()
+        if info and info.isEnabled then
+            start, duration = info.startTime, info.duration
+        end
     end
 
     if (not (issecretvalue(start) or issecretvalue(duration)) and start + duration > GetTime()) then
@@ -248,10 +253,23 @@ end
 
 ---Why it can't be used at all, nil when it can
 suggestions.GetMissingReason = function (self, data)
+    local presets = QF:GetModule('presets')
     if (data.type == QF.LOOKUP_TYPE.SPELL and not C_SpellBook.IsSpellInSpellBook(data.spellId)) then
         return 'Not learned'
-    elseif (data.type == QF.LOOKUP_TYPE.ITEM and C_Item.GetItemCount(data.itemId) <= 0) then
+    elseif (data.type == QF.LOOKUP_TYPE.ITEM and not presets:hasItem(data.itemId)) then
         return 'Not in bags'
+    elseif (data.type == QF.LOOKUP_TYPE.HOUSE and not presets.houses[data.houseGUID]) then
+        return 'No house found'
+    end
+end
+
+---What to know before using it, nil when there is nothing
+suggestions.GetHint = function (self, data)
+    local id = data.itemId
+    -- The first click on a worn item that isn't worn only puts it on
+    if data.type == QF.LOOKUP_TYPE.ITEM and C_Item.GetItemSpell(id) and C_Item.IsEquippableItem(id)
+        and not C_Item.IsEquippedItem(id) then
+        return 'Equips first'
     end
 end
 
@@ -536,8 +554,15 @@ suggestions.ConfigureFrame = function (self, frame)
             self:HideSourceIcon()
         end
 
-        if (not onCD and suggestions:GetMissingReason(data)) then
-            self:SetDisabled()
+        if (not onCD) then
+            if (suggestions:GetMissingReason(data)) then
+                self:SetDisabled()
+            else
+                local hint = suggestions:GetHint(data)
+                if (hint) then
+                    self.cdText:SetText(WrapTextInColorCode(hint, 'ffc1c1c1'))
+                end
+            end
         end
     end
 
@@ -582,12 +607,29 @@ suggestions.SetOnClick = function (self, frame, suggestion)
         if (frame.ClearSecure) then frame:ClearSecure() end
         if (suggestion.data.type == QF.LOOKUP_TYPE.TOY or suggestion.data.type ==
                 QF.LOOKUP_TYPE.ITEM) then
-            frame:SetAttribute('type', 'item')
-            local itemName = C_Item.GetItemInfo(suggestion.data.itemId)
-            frame:SetAttribute('item', itemName or suggestion.data.itemId)
+            -- By ID, as different items share names
+            local itemID = tonumber(suggestion.data.itemId)
+            if (itemID and PlayerHasToy(itemID)) then
+                frame:SetAttribute('type', 'toy')
+                frame:SetAttribute('toy', itemID)
+            else
+                frame:SetAttribute('type', 'item')
+                -- A bare number would be read as an equipment slot. Old entries may hold a name.
+                frame:SetAttribute('item', itemID and 'item:' .. itemID or suggestion.data.itemId)
+            end
         elseif (suggestion.data.type == QF.LOOKUP_TYPE.SPELL) then
             frame:SetAttribute('type', 'spell')
             frame:SetAttribute('spell', suggestion.data.spellId)
+        elseif (suggestion.data.type == QF.LOOKUP_TYPE.HOUSE) then
+            local house = QF:GetModule('presets').houses[suggestion.data.houseGUID]
+            if (house) then
+                frame:SetAttribute('type', 'teleporthome')
+                frame:SetAttribute('house-neighborhood-guid', house.neighborhoodGUID)
+                frame:SetAttribute('house-guid', house.houseGUID)
+                frame:SetAttribute('house-plot-id', house.plotID)
+            else
+                frame:SetAttribute('type', '')
+            end
         elseif (suggestion.data.type == QF.LOOKUP_TYPE.MOUNT) then
             frame:SetAttribute('type', 'spell')
             frame:SetAttribute('spell', suggestion.data.mountName)
@@ -692,7 +734,7 @@ suggestions.UpdateRow = function (self, row)
     looks:SetRow(row, {
         name = data.name,
         icon = data.icon,
-        note = reason or looks:GetTypeName(data),
+        note = reason or self:GetHint(data) or looks:GetTypeName(data),
         off = reason ~= nil,
         query = self.query,
         sourceIcon = data.sourceIconPath

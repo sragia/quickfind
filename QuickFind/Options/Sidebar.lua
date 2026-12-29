@@ -14,7 +14,7 @@ local theme = QF.theme
 local ui = QF.textures.ui
 
 local PRESET_ICONS = {
-    ['Instance Portals'] = ui.portal,
+    ['Portals'] = ui.portal,
     ['Interface Panels'] = ui.panel,
     ['Mounts'] = ui.mount,
     ['Toys'] = ui.toy,

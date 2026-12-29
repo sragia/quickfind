@@ -55,20 +55,20 @@ QF.cache.toys[TOY] = { itemID = TOY }
 test('a spell that loads after the build is added right away', function()
     Mecha.AdvanceTime(8)
     options:ShowFrame()
-    local key = 'Instance Portals' .. SPELL
-    assertNil(QF.builtPresets['Instance Portals'][key])
+    local key = 'Portals' .. SPELL
+    assertNil(QF.builtPresets['Portals'][key])
     assertEquals(SPELL, requested[SPELL])
-    local before = countText('Instance Portals')
+    local before = countText('Portals')
 
     answer(SpellEventListener, SPELL, true)
-    local entry = QF.builtPresets['Instance Portals'][key]
+    local entry = QF.builtPresets['Portals'][key]
     assertEquals(C_Spell.GetSpellName(SPELL), entry.name)
     -- Saved hidden and added entries refer to the text ID
     assertEquals(tostring(SPELL), entry.presetID)
     assertNotNil(QF.cache.spells[tostring(SPELL)])
 
     Mecha.AdvanceTime(1)
-    assertEquals(before + 1, countText('Instance Portals'))
+    assertEquals(before + 1, countText('Portals'))
 end)
 
 test('a toy that loads after the build is added right away', function()

@@ -7,7 +7,7 @@ local model = QF:GetModule('options-model')
 
 test('presets for things Forever lacks are not registered', function()
     assertTrue(QF.presets.Bosses.retailOnly)
-    assertTrue(QF.presets['Instance Portals'].retailOnly)
+    assertNil(QF.presets.Portals.retailOnly)
     assertNil(QF.presets.Mounts.retailOnly)
     assertNil(QF.presets.Toys.retailOnly)
     assertNil(QF.presets['Interface Panels'].retailOnly)
@@ -21,6 +21,17 @@ test('presets for things Forever lacks are not registered', function()
     assertNotNil(QF.presets['Retail Test'])
     QF.presets['Retail Test'] = nil
     QF.IsForever = stub
+end)
+
+test('Forever gets the portals that exist there', function()
+    local entries = QF.presets.Portals.getData()
+    assertCount(46, entries)
+    local runed
+    for _, entry in ipairs(entries) do
+        assertNil(entry.always)
+        if entry.itemId == 18984 then runed = entry end
+    end
+    assertEquals(QF.LOOKUP_TYPE.ITEM, runed.type)
 end)
 
 test('Forever gets its own panels', function()

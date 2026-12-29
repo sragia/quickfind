@@ -25,12 +25,12 @@ QuickFind works on Retail and Forever. Presets for things that Forever does not 
 #### Currently available presets
 
 - **Mounts** - Shows all of your mounts that you have learned. At the moment, you need to reload/relog to show mounts that you have learned in the current session
-- **Instance Portals** - (Retail only) Shows all portals to the dungeons/raids that are available. Currently there's 2 of the Siege of Boralus ones listed (horde/alliance) so just chose currect one or hide one you don't need. Maybe will fix it SoonTM
+- **Portals** - All portals to the dungeons/raids that are available (Retail), plus the mage teleports and portals, class and race teleports, hearthstones, toys and items that can teleport and that your character has. Items you have to wear are equipped by the first click and used by the second one. Currently there's 2 of the Siege of Boralus ones listed (horde/alliance) so just chose currect one or hide one you don't need. Maybe will fix it SoonTM
 - **Bosses** - (Retail only) Pulls up boss in your Encounter Journal quickly
 - **Interface Panels** - Allows you to open different interface windows quickly. Also works with all of your addons that have been added to Interface - Addons
 - **Toys** - All of your learned toys
 
-Preset entries can be changed or hidden individually too. Like mentioned for instance portals, you can hide a portal completely if you don't want to see it. Or if you want to change the name or add some more search words you can do that.
+Preset entries can be changed or hidden individually too. Like mentioned for portals, you can hide a portal completely if you don't want to see it. Or if you want to change the name or add some more search words you can do that.
 
 Hidden entries are listed under **Hidden** in the sidebar, where you can show one or all of them again. A preset entry you changed can be brought back with **Reset to Preset**.
 

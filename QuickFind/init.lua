@@ -56,7 +56,8 @@ QF.LOOKUP_TYPE = {
     TOY = 'TOY',
     ITEM = 'ITEM',
     MOUNT = 'MOUNT',
-    LUA = 'LUA'
+    LUA = 'LUA',
+    HOUSE = 'HOUSE'
 }
 
 QuickFind.LOOKUP_TYPE = QF.LOOKUP_TYPE
@@ -66,14 +67,14 @@ QF.typeOptions = {
     [QF.LOOKUP_TYPE.TOY] = 'Toy',
     [QF.LOOKUP_TYPE.ITEM] = 'Item',
     [QF.LOOKUP_TYPE.MOUNT] = 'Mount',
-    [QF.LOOKUP_TYPE.LUA] = 'Lua Script'
+    [QF.LOOKUP_TYPE.LUA] = 'Lua Script',
+    [QF.LOOKUP_TYPE.HOUSE] = 'House'
 }
 
 QF.presets = {}
 QF.builtPresets = {}
 QF.enabledPresets = {
-    ['Instance Portals'] = true, -- Just so you have something initially
-    ['Interface Panels'] = QF.IsForever() or nil -- Instance Portals is not on Forever
+    ['Portals'] = true -- Just so you have something initially
 }
 QF.disabledPresets = {
 }
@@ -129,7 +130,8 @@ QF.default = {
         [QF.LOOKUP_TYPE.ITEM] = { 0.04, 0.62, 0 },
         [QF.LOOKUP_TYPE.TOY] = { 0, 0.25, 0.62 },
         [QF.LOOKUP_TYPE.MOUNT] = { 1, 0.7, 0 },
-        [QF.LOOKUP_TYPE.LUA] = { 0.34, 0.34, 0.34 }
+        [QF.LOOKUP_TYPE.LUA] = { 0.34, 0.34, 0.34 },
+        [QF.LOOKUP_TYPE.HOUSE] = { 0.62, 0.33, 0 }
     }
 }
 

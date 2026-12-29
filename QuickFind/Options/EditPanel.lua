@@ -312,6 +312,13 @@ end
 ---Closes the panel when its entry is no longer in search
 editPanel.Validate = function (self)
     if not self:IsOpen() then return end
+    -- A toy that search lists from Portals is still editable in the Toys preset
+    local data = self.data
+    local presets = QF:GetModule('presets')
+    if data.isPreset and presets:isShownByPortals(data)
+        and not presets:isDisabledPreset(data.presetName, data.presetID) then
+        return
+    end
     for _, entry in ipairs(getModel():GetEntries()) do
         if entry.key == self.key then
             return
