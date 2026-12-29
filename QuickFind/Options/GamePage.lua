@@ -33,7 +33,18 @@ gamePage.Create = function (self)
     self.open:SetPoint('TOPLEFT', text, 'BOTTOMLEFT', 0, -16)
     self.open:SetText('Open QuickFind Settings')
     self.open:SetSize(self.open:GetTextWidth() + 40, 24)
-    self.open:SetScript('OnClick', function () QF:GetModule('options-core'):ShowFrame() end)
+    self.open:SetScript('OnClick', function ()
+        -- Hiding the panel skips its prompt for unapplied changes and leaves them stuck, so it stays open with those
+        if not SettingsPanel:HasUnappliedSettings() then
+            -- HideUIPanel is blocked in combat
+            if InCombatLockdown() then
+                SettingsPanel:Hide()
+            else
+                HideUIPanel(SettingsPanel)
+            end
+        end
+        QF:GetModule('options-core'):ShowFrame()
+    end)
 
     local category = Settings.RegisterCanvasLayoutCategory(frame, 'QuickFind')
     Settings.RegisterAddOnCategory(category)
