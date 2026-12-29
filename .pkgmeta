@@ -8,6 +8,8 @@ externals:
 enable-nolib-creation: no
 
 ignore:
+  - AGENTS.md
+  - CLAUDE.md
   - generate_changelog.sh
   - QuickFind/tests
 
