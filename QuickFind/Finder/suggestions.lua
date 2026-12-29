@@ -11,6 +11,15 @@ local looks = QF:GetModule('finder-looks')
 
 local GROW_TIME = 0.15
 
+-- Always in the search, also with every preset off
+local SETTINGS_ENTRY = {
+    type = QF.LOOKUP_TYPE.LUA,
+    name = 'QuickFind Settings',
+    tags = 'options, configuration, preferences, qf',
+    icon = QF.textures.icon.interfaceSettings,
+    lua = function () QF:GetModule('options-core'):ShowFrame() end
+}
+
 suggestions.suggestions = nil
 
 suggestions.style = {
@@ -167,6 +176,7 @@ suggestions.GetSuggestions = function (self)
         return self.suggestions
     end
     self.suggestions = QF:getAllSuggestions()
+    self.suggestions.quickFindSettings = SETTINGS_ENTRY
     return self.suggestions
 end
 

@@ -40,7 +40,7 @@ By default nothing will be here. Use previously mentioned Presets feature to add
 
 ![](https://i.imgur.com/JomCIfM.png)
 
-To open the options type `/qf` or `/quickfind`. One window holds your entries, the presets and the settings.
+To open the options type `/qf` or `/quickfind`, search for "settings" in QuickFind, or use the button in the game's Options under AddOns - QuickFind. One window holds your entries, the presets and the settings.
 
 - **Adding** - Type a name to find your spells, items in your bags, toys and mounts, then press **Add**. A spell or item ID works too. You can also drag a spell, item or mount into the window.
 - **Name** - What name you want to see when suggestion is shown

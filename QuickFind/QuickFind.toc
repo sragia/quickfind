@@ -38,6 +38,7 @@ Options/EditPanel.lua
 Options/ScriptEditor.lua
 Options/Settings.lua
 Options/Core.lua
+Options/GamePage.lua
 
 # Finder
 Finder/Looks.lua

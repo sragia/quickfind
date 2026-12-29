@@ -9,18 +9,22 @@ QF.createPreset({
     getBuiltData = function ()
         local data = {}
         -- Settings categories open
+        -- QuickFind's page only has a button; the search lists the window itself
+        local ownPage = QF:GetModule('options-game-page').categoryID
         for _, category in pairs(SettingsPanel:GetAllCategories()) do
-            local lua = "Settings.OpenToCategory('" .. category:GetID() .. "')"
-            if (type(category:GetID()) == 'number') then
-                lua = 'Settings.OpenToCategory(' .. category:GetID() .. ')'
+            if category:GetID() ~= ownPage then
+                local lua = "Settings.OpenToCategory('" .. category:GetID() .. "')"
+                if (type(category:GetID()) == 'number') then
+                    lua = 'Settings.OpenToCategory(' .. category:GetID() .. ')'
+                end
+                table.insert(data, {
+                    type = QF.LOOKUP_TYPE.LUA,
+                    name = 'Open ' .. category:GetName() .. ' settings',
+                    icon = QF.textures.icon.interfaceSettings,
+                    id = 'category' .. category:GetID(),
+                    lua = lua
+                })
             end
-            table.insert(data, {
-                type = QF.LOOKUP_TYPE.LUA,
-                name = 'Open ' .. category:GetName() .. ' settings',
-                icon = QF.textures.icon.interfaceSettings,
-                id = 'category' .. category:GetID(),
-                lua = lua
-            })
         end
 
         -- Spells and Talents

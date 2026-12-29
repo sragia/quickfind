@@ -76,6 +76,7 @@ Keep them in one theme table and use the names, never raw values in a frame's co
 ## Options
 
 - One window with a sidebar: Everything, My entries, the preset switches, Hidden and Settings. Opaque, so the game doesn't show through.
+- The page in the game's own settings only has a button that opens this window. It uses the game's fonts and button, as it sits in Blizzard's window.
 - One search covers the existing entries and what can be added.
 - Editing happens in a panel that slides in from the right. Selecting an entry must not push the rest of the list away.
 - Ask for things as players know them: name, spellbook, bags, mount journal, icon picker, drag and drop. IDs stay possible, but are not the only way. Show icon and name as soon as an ID is valid, and an error next to the field when it isn't.
