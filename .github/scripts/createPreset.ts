@@ -9,6 +9,7 @@ export function createPreset(data: any, name: string, type: 'SPELL', description
         type = '${type}',
         name = '${name}',
         description = '${description || ''}',
+        retailOnly = true,
         getData = function()
             ${format(data)}
         end

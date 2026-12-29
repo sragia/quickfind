@@ -4,6 +4,7 @@ local _, QF = ...
         type = 'SPELL',
         name = 'Instance Portals',
         description = 'Adds quick access to all Raid and Dungeon portals',
+        retailOnly = true,
         getData = function()
             return {
   '131232',

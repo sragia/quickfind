@@ -4,6 +4,10 @@ local QF = select(2, ...)
 ---@class ExalityFrames
 local EXFrames = QF.EXFrames
 
+QF.IsForever = function ()
+    return WOW_PROJECT_ID == 18
+end
+
 -- Poppins has no Cyrillic, Chinese or Korean letters
 local locale = GetLocale()
 QF.optionsFont = (locale == 'ruRU' or locale == 'koKR' or locale == 'zhCN' or locale == 'zhTW') and STANDARD_TEXT_FONT
@@ -68,7 +72,8 @@ QF.typeOptions = {
 QF.presets = {}
 QF.builtPresets = {}
 QF.enabledPresets = {
-    ['Instance Portals'] = true -- Just so you have something initially
+    ['Instance Portals'] = true, -- Just so you have something initially
+    ['Interface Panels'] = QF.IsForever() or nil -- Instance Portals is not on Forever
 }
 QF.disabledPresets = {
 }
@@ -129,6 +134,7 @@ QF.default = {
 }
 
 QF.createPreset = function (data)
+    if data.retailOnly and QF.IsForever() then return end
     QF.presets[data.name] = QF.utils.shallowCloneMerge(data, {
         data = data.getData()
     })

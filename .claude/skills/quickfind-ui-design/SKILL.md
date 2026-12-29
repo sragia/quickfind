@@ -104,7 +104,7 @@ Use it for the options: window, inputs, dropdowns, toggles, ranges, buttons, key
 
 - Result rows are secure buttons and Enter is an override binding. Neither can change in combat: search closes when combat starts and doesn't open during it. Say so instead of doing nothing.
 - Cooldowns can be secret. Check with `issecretvalue` before calculating with them, and show no time when they are.
-- Everything works on Retail and Forever.
+- Everything works on Retail and Forever. What Forever does not have is left out or replaced there: `QF.IsForever()` in code, `retailOnly` on a preset.
 
 ## Before finishing
 

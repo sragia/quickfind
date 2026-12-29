@@ -20,11 +20,13 @@ Currently there are some presets you can use to remove the need to adding everyt
 
 Type `/qf` and switch them on or off in the sidebar.
 
+QuickFind works on Retail and Forever. Presets for things that Forever does not have are not shown there.
+
 #### Currently available presets
 
 - **Mounts** - Shows all of your mounts that you have learned. At the moment, you need to reload/relog to show mounts that you have learned in the current session
-- **Instance Portals** - Shows all portals to the dungeons/raids that are available. Currently there's 2 of the Siege of Boralus ones listed (horde/alliance) so just chose currect one or hide one you don't need. Maybe will fix it SoonTM
-- **Bosses** - Pulls up boss in your Encounter Journal quickly
+- **Instance Portals** - (Retail only) Shows all portals to the dungeons/raids that are available. Currently there's 2 of the Siege of Boralus ones listed (horde/alliance) so just chose currect one or hide one you don't need. Maybe will fix it SoonTM
+- **Bosses** - (Retail only) Pulls up boss in your Encounter Journal quickly
 - **Interface Panels** - Allows you to open different interface windows quickly. Also works with all of your addons that have been added to Interface - Addons
 - **Toys** - All of your learned toys
 

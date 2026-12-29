@@ -98,6 +98,10 @@ end
 
 local function spellCandidates(add)
     local bank = Enum.SpellBookSpellBank.Player
+    local hideLowRanks = QF.IsForever() and not GetCVarBool('ShowAllSpellRanks')
+    local function isHidden(spellID)
+        return hideLowRanks and not C_ActionBar.IsHighestSpellRank(spellID)
+    end
     for line = 1, C_SpellBook.GetNumSpellBookSkillLines() do
         local info = C_SpellBook.GetSpellBookSkillLineInfo(line)
         if info and not info.shouldHide and not info.offSpecID then
@@ -106,17 +110,19 @@ local function spellCandidates(add)
                 if item and not item.isPassive and not item.isOffSpec
                     and item.itemType ~= Enum.SpellBookItemType.FutureSpell then
                     if item.itemType == Enum.SpellBookItemType.Spell then
-                        add({
-                            type = QF.LOOKUP_TYPE.SPELL,
-                            spellId = item.actionID,
-                            name = item.name,
-                            icon = item.iconID
-                        }, { subName = item.subName })
+                        if not isHidden(item.actionID) then
+                            add({
+                                type = QF.LOOKUP_TYPE.SPELL,
+                                spellId = item.actionID,
+                                name = item.name,
+                                icon = item.iconID
+                            }, { subName = item.subName })
+                        end
                     elseif item.itemType == Enum.SpellBookItemType.Flyout then
                         local _, _, numSlots, isKnown = GetFlyoutInfo(item.actionID)
                         for i = 1, isKnown and numSlots or 0 do
                             local spellID, _, isKnownSlot, spellName = GetFlyoutSlotInfo(item.actionID, i)
-                            if isKnownSlot and spellName and spellName ~= '' then
+                            if isKnownSlot and spellName and spellName ~= '' and not isHidden(spellID) then
                                 add({
                                     type = QF.LOOKUP_TYPE.SPELL,
                                     spellId = spellID,

@@ -6,6 +6,7 @@ QF.createPreset({
     name = 'Bosses',
     built = true,
     description = 'Adds quick access to boss encounter pages. Only for current expansion/season',
+    retailOnly = true,
     getBuiltData = function ()
         ---@class Presets
         local presets = QF:GetModule('presets')
