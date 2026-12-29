@@ -13,9 +13,6 @@ local cache = QF:GetModule('cache')
 -- Stay well under the script timeout and keep login/frames responsive.
 local BUILD_TIME_BUDGET_MS = 10
 
--- spellID -> { [presetName] = true } while client spell data is still loading
-local pendingSpellPresets = {}
-
 local PRESET_ORDER = {
     ['Instance Portals'] = 1,
     ['Interface Panels'] = 2,
@@ -47,102 +44,104 @@ presets.yield = function (self)
     end
 end
 
+---Tell observers about entries added after the build, once per burst
+---@param self Presets
+presets.announceLateEntries = function (self)
+    if self._buildCo or self._announcing then return end
+    self._announcing = true
+    C_Timer.After(0.5, function ()
+        self._announcing = false
+        self:SetValue('built', true)
+    end)
+end
+
+---@param self Presets
+---@param spellID number|string
+---@return SpellDataItem|false
+presets.getSpellData = function (self, spellID)
+    if (cache:hasSpell(spellID)) then return cache:getSpellData(spellID) end
+
+    if not C_Spell.DoesSpellExist(spellID) or not C_Spell.IsSpellDataCached(spellID) then return false end
+
+    local spellInfo = C_Spell.GetSpellInfo(spellID)
+    local spellData = {
+        spellID = spellID,
+        name = spellInfo.name,
+        iconID = spellInfo.iconID,
+        description = C_Spell.GetSpellDescription(spellID)
+    }
+    cache:saveSpellData(spellID, spellData)
+    return spellData
+end
+
 ---@param self Presets
 ---@param name string
----@param spellID number
----@param spellData SpellDataItem
-presets.addSpellEntry = function (self, name, spellID, spellData)
-    local bucket = ensureBucket(name)
-    bucket[name .. spellID] = addPresetInfo({
+---@param spellID number|string
+---@return boolean added
+presets.addSpellEntry = function (self, name, spellID)
+    local spellData = self:getSpellData(spellID)
+    if not spellData then return false end
+    ensureBucket(name)[name .. spellID] = addPresetInfo({
         icon = spellData.iconID,
         name = spellData.name,
         spellId = spellID,
         type = QF.LOOKUP_TYPE.SPELL,
         tags = spellData.description
     }, spellID, name)
+    return true
 end
 
 ---@param self Presets
----@param spellID number
----@param spellData SpellDataItem
-presets.addPendingSpellEntries = function (self, spellID, spellData)
-    local names = pendingSpellPresets[spellID]
-    pendingSpellPresets[spellID] = nil
-    if not names then return end
-    for name in pairs(names) do
-        self:addSpellEntry(name, spellID, spellData)
-    end
-end
-
----@param self Presets
-presets.ensureSpellLoadHandler = function (self)
-    if self._spellLoadHandler then return end
-    self._spellLoadHandler = true
-    QF.handler:registerCallback('SPELL_DATA_LOAD_RESULT', 'presets', function (_, spellID, success)
-        if not pendingSpellPresets[spellID] then return end
-        if not success then
-            pendingSpellPresets[spellID] = nil
-            return
-        end
-        local spellData = self:getSpellData(spellID)
-        if spellData then
-            self:addPendingSpellEntries(spellID, spellData)
+---@param name string
+---@param spellID number|string
+presets.addSpellEntryOnLoad = function (self, name, spellID)
+    -- The load event reports numbers, presets and saved data use text
+    local spell = Spell:CreateFromSpellID(tonumber(spellID))
+    if spell:IsSpellEmpty() then return end
+    spell:ContinueOnSpellLoad(function ()
+        if self:addSpellEntry(name, spellID) then
+            self:announceLateEntries()
         end
     end)
 end
 
 ---@param self Presets
----@param spellID number
----@param presetName? string
----@return SpellDataItem|false
-presets.getSpellData = function (self, spellID, presetName)
-    if (cache:hasSpell(spellID)) then return cache:getSpellData(spellID) end
-
-    if (not C_Spell.DoesSpellExist(spellID)) then return false end
-
-    local function trackPending()
-        if not presetName then return end
-        pendingSpellPresets[spellID] = pendingSpellPresets[spellID] or {}
-        pendingSpellPresets[spellID][presetName] = true
-    end
-
-    if (C_Spell.IsSpellDataCached(spellID)) then
-        local spellInfo = C_Spell.GetSpellInfo(spellID)
-        local spellDescription = C_Spell.GetSpellDescription(spellID)
-        if (not spellDescription) then
-            trackPending()
-            local spell = Spell:CreateFromSpellID(spellID)
-            spell:ContinueOnSpellLoad(function ()
-                local spellData = {
-                    spellID = spellID,
-                    name = spell:GetSpellName(),
-                    iconID = spellInfo.iconID,
-                    description = spell:GetSpellDescription()
-                }
-                cache:saveSpellData(spellID, spellData)
-                self:addPendingSpellEntries(spellID, spellData)
-            end)
-            return false
-        end
-        local spellData = {
-            spellID = spellID,
-            name = spellInfo.name,
-            iconID = spellInfo.iconID,
-            description = spellDescription
+---@param name string
+---@param toyID number
+---@return boolean added
+presets.addToyEntry = function (self, name, toyID)
+    if not C_ToyBox.IsToyUsable(toyID) then return false end
+    local toyData = cache:getToyData(toyID)
+    if not toyData or not toyData.toyName then
+        local itemID, toyName, icon = C_ToyBox.GetToyInfo(toyID)
+        if not toyName then return false end
+        toyData = {
+            itemID = itemID,
+            toyName = toyName,
+            icon = icon
         }
-        cache:saveSpellData(spellID, spellData)
-        return spellData
+        cache:saveToyData(toyID, toyData)
     end
+    ensureBucket(name)[name .. toyID] = addPresetInfo({
+        icon = toyData.icon,
+        name = toyData.toyName,
+        type = QF.LOOKUP_TYPE.TOY,
+        itemId = toyData.itemID
+    }, toyID, name)
+    return true
+end
 
-    if pendingSpellPresets[spellID] then
-        trackPending()
-        return false
-    end
-
-    trackPending()
-    self:ensureSpellLoadHandler()
-    C_Spell.RequestLoadSpellData(spellID)
-    return false
+---@param self Presets
+---@param name string
+---@param toyID number
+presets.addToyEntryOnLoad = function (self, name, toyID)
+    local item = Item:CreateFromItemID(toyID)
+    if item:IsItemEmpty() or item:IsItemDataCached() then return end
+    item:ContinueOnItemLoad(function ()
+        if self:addToyEntry(name, toyID) then
+            self:announceLateEntries()
+        end
+    end)
 end
 
 ---@param self Presets
@@ -151,11 +150,8 @@ presets.buildAll = function (self)
         local bucket = ensureBucket(name)
         if (data.type == QF.LOOKUP_TYPE.SPELL) then
             for _, spellID in pairs(data.data) do
-                if not bucket[name .. spellID] then
-                    local spellData = self:getSpellData(spellID, name)
-                    if (spellData) then
-                        self:addSpellEntry(name, spellID, spellData)
-                    end
+                if not bucket[name .. spellID] and not self:addSpellEntry(name, spellID) then
+                    self:addSpellEntryOnLoad(name, spellID)
                 end
                 self:yield()
             end
@@ -182,25 +178,8 @@ presets.buildAll = function (self)
                 local numToys = C_ToyBox.GetNumToys()
                 for i = 1, numToys do
                     local toyID = C_ToyBox.GetToyFromIndex(i)
-                    if (toyID > 0 and C_ToyBox.IsToyUsable(toyID)) then
-                        local toyData = cache:getToyData(toyID)
-                        if (not toyData) then
-                            local itemID, toyName, icon = C_ToyBox.GetToyInfo(toyID)
-                            toyData = {
-                                itemID = itemID,
-                                toyName = toyName,
-                                icon = icon
-                            }
-                            cache:saveToyData(toyID, toyData)
-                        end
-                        if toyData.toyName and PlayerHasToy(toyData.itemID) then
-                            bucket[name .. toyID] = addPresetInfo({
-                                icon = toyData.icon,
-                                name = toyData.toyName,
-                                type = QF.LOOKUP_TYPE.TOY,
-                                itemId = toyData.itemID
-                            }, toyID, name)
-                        end
+                    if toyID > 0 and PlayerHasToy(toyID) and not self:addToyEntry(name, toyID) then
+                        self:addToyEntryOnLoad(name, toyID)
                     end
                     self:yield()
                 end
