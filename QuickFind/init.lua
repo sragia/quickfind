@@ -104,6 +104,7 @@ QF.textures = {
         user = [[Interface/Addons/QuickFind/Media/Texture/Icons/user.png]],
     },
     styles = {
+        topPick = [[Interface/Addons/QuickFind/Media/Texture/Frames/top-pick.png]],
         compact = {
             background = [[Interface/Addons/QuickFind/Media/Texture/Compact/background.png]],
             border = [[Interface/Addons/QuickFind/Media/Texture/Compact/border.png]],

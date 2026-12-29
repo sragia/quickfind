@@ -95,6 +95,10 @@ end
 QF.styles = {
     DEFAULT = 'default',
     COMPACT = 'compact',
+    MODERN = 'modern',
+    TOP_PICK = 'topPick',
+    SPELLBOOK = 'spellbook',
+    DELVE_CARD = 'delveCard',
 }
 
 QF.settings = {

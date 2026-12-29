@@ -40,5 +40,6 @@ Options/Settings.lua
 Options/Core.lua
 
 # Finder
+Finder/Looks.lua
 Finder/Finder.lua
 Finder/Suggestions.lua

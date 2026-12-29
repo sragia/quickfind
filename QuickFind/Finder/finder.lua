@@ -4,6 +4,9 @@ local moduleName = 'finder'
 local finder = QF:GetModule(moduleName)
 local suggestions = QF:GetModule('suggestions')
 
+---@class FinderLooks
+local looks = QF:GetModule('finder-looks')
+
 finder.style = {
     [QF.styles.DEFAULT] = {
         width = 270,
@@ -51,15 +54,19 @@ finder.style = {
 finder.init = function (self)
     self:CreateSearchBox()
     self:CreateEditBox()
-    self:Style()
+    self:ApplyLook()
 
     QF.settings:Observe('style', function ()
-        self:Style()
+        self:ApplyLook()
     end)
 end
 
 finder.ShowFinder = function (self)
     if (self.finderFrame and not InCombatLockdown()) then
+        if (self.panel) then
+            self:ShowPanel()
+            return
+        end
         self.editBox:SetText('')
         self.container:Show()
         self.container.fadeIn:Play()
@@ -72,6 +79,10 @@ finder.ShowFinder = function (self)
 end
 
 finder.HideFinder = function (self)
+    if (self.panel) then
+        self:HidePanel()
+        return
+    end
     if (self.finderFrame and self.finderFrame:IsShown()) then
         self.container.fadeOut:Play()
         if (suggestions.Hide) then
@@ -105,6 +116,10 @@ finder.CreateSearchBox = function (self)
     self.container.fadeOut:SetScript('OnFinished', function () self.container:Hide() end)
     self.container:SetPropagateKeyboardInput(true)
     self.container:SetScale(QF.settings.scale)
+
+    self.container.panelIn = QF.utils.animation.fade(self.container, 0.15, 0, 1)
+    self.container.panelOut = QF.utils.animation.fade(self.container, 0.15, 1, 0)
+    self.container.panelOut:SetScript('OnFinished', function () self.container:Hide() end)
 
     QF.utils.animation.diveIn(self.container, 0.2, 0, 20, 'IN', self.container.fadeIn)
     QF.utils.animation.diveIn(self.container, 0.2, 0, -20, 'OUT', self.container.fadeOut)
@@ -202,5 +217,68 @@ finder.Style = function (self)
                 self.editBox.Border:Hide()
             end
         end
+    end
+end
+
+
+---Switches the search box between the classic styles and a panel from looks
+finder.ApplyLook = function (self)
+    local look = looks:Get()
+    local editBox = self.editBox
+
+    if (self.panel) then
+        self.panel:Hide()
+        self.panel = nil
+        editBox:ClearAllPoints()
+        editBox:SetPoint('TOP', 30)
+        editBox:SetFont(QF.default.font, 9, 'OUTLINE')
+        editBox:SetTextColor(1, 1, 1, 1)
+        editBox:SetShadowOffset(0, 0)
+        editBox.Background:Show()
+        editBox.SearchIcon:Show()
+    end
+
+    if (not look) then
+        self:Style()
+        return
+    end
+
+    self.panels = self.panels or {}
+    local panel = self.panels[look]
+    if (not panel) then
+        panel = looks:CreatePanel(self.container, look)
+        panel:SetPoint('TOP')
+        -- Below the edit box and the results, which are in the same strata
+        panel:SetFrameStrata('DIALOG')
+        panel:SetFrameLevel(0)
+        self.panels[look] = panel
+    end
+    self.panel = panel
+    panel:Show()
+
+    editBox.Background:Hide()
+    editBox.Border:Hide()
+    editBox.SearchIcon:Hide()
+    looks:PlaceInput(editBox, panel)
+end
+
+finder.ShowPanel = function (self)
+    local container = self.container
+    self.editBox:SetText('')
+    container.panelOut:Stop()
+    container:SetScale(QF.settings.scale)
+    container:Show()
+    container.panelIn:Play()
+    self.editBox:SetFocus()
+    suggestions:ShowPanel(self.panel)
+end
+
+finder.HidePanel = function (self)
+    local container = self.container
+    suggestions:HidePanel()
+    -- Hiding takes the focus from the edit box, which calls this again
+    if (container:IsShown() and not container.panelOut:IsPlaying()) then
+        container.panelIn:Stop()
+        container.panelOut:Play()
     end
 end

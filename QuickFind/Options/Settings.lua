@@ -10,17 +10,26 @@ local settings = QF:GetModule('options-settings')
 ---@class OptionsWidgets
 local widgets = QF:GetModule('options-widgets')
 
+---@class FinderLooks
+local looks = QF:GetModule('finder-looks')
+
 local theme = QF.theme
 
 local ACTION = 'Open Suggestions'
 local HOTKEY_HINT = 'Opens search from anywhere'
 local COMBAT_TEXT = 'Can\'t be changed in combat'
 local PREVIEW_SCALE = 0.7
+-- The looks with a panel are wider
+local PANEL_PREVIEW_SCALE = 0.6
 local MAX_ROWS = 25
 
 local LOOKS = {
-    { style = QF.styles.DEFAULT, label = 'Default', bar = 10 },
-    { style = QF.styles.COMPACT, label = 'Compact', bar = 6 }
+    { style = QF.styles.DEFAULT, label = 'Default', bars = { 6, 6, 6 } },
+    { style = QF.styles.COMPACT, label = 'Compact', bars = { 4, 4, 4 } },
+    { style = QF.styles.MODERN, label = 'Modern', bars = { 6, 6, 6 }, color = theme.violet },
+    { style = QF.styles.TOP_PICK, label = 'Top Pick', bars = { 12, 4, 4 }, color = theme.violet },
+    { style = QF.styles.SPELLBOOK, label = 'Spellbook', bars = { 6, 6, 6 }, color = { 0.78, 0.61, 0.37, 1 } },
+    { style = QF.styles.DELVE_CARD, label = 'Delve Card', bars = { 6, 6, 6 }, color = { 0.55, 0.3, 0.12, 1 } }
 }
 
 local SAMPLES = {
@@ -167,20 +176,20 @@ end
 
 local function createCard(self, parent, look)
     local card = CreateFrame('Button', nil, parent)
-    card:SetSize(121, 88)
+    card:SetSize(121, 60)
     card.style = look.style
     widgets:Box(card, theme.backgroundDeep, theme.border)
 
-    local y = -14
+    local y = -9
     for i, width in ipairs({ 70, 90, 60 }) do
-        local bar = widgets:Solid(card, i == 1 and theme.gray or theme.previewBackdrop)
+        local bar = widgets:Solid(card, i == 1 and (look.color or theme.gray) or theme.previewBackdrop)
         bar:SetPoint('TOPLEFT', 10, y)
-        bar:SetSize(width, look.bar)
-        y = y - look.bar - look.bar / 4
+        bar:SetSize(width, look.bars[i])
+        y = y - look.bars[i] - 2
     end
 
     local label = widgets:Text(card, 11)
-    label:SetPoint('BOTTOMLEFT', 10, 9)
+    label:SetPoint('BOTTOMLEFT', 10, 8)
     label:SetText(look.label)
 
     card.check = card:CreateTexture(nil, 'ARTWORK')
@@ -213,7 +222,7 @@ local function createLooks(self, frame)
     self.cards = {}
     for i, look in ipairs(LOOKS) do
         local card = createCard(self, frame, look)
-        card:SetPoint('TOPLEFT', 16 + (i - 1) * 129, -147)
+        card:SetPoint('TOPLEFT', 16 + (i - 1) % 2 * 129, -147 - math.floor((i - 1) / 2) * 68)
         self.cards[i] = card
     end
 end
@@ -271,7 +280,7 @@ local function createPreview(self, frame)
 
     local note = widgets:Text(panel, 10, theme.gray)
     note:SetPoint('TOPRIGHT', -12, -11)
-    note:SetText('Shown at 70% of its size')
+    self.previewNote = note
 
     local area = CreateFrame('Frame', nil, panel)
     area:SetPoint('TOPLEFT', 8, -32)
@@ -303,6 +312,7 @@ local function createPreview(self, frame)
     rows:SetSize(1, 1)
     self.rowsAnchor = rows
     self.previewRows = {}
+    self.previewPanels = {}
 end
 
 local function previewRow(self, index)
@@ -321,7 +331,72 @@ local function previewRow(self, index)
     return row
 end
 
+local function previewPanel(self, look)
+    local panel = self.previewPanels[look]
+    if panel then return panel end
+
+    panel = looks:CreatePanel(self.host, look)
+    panel:SetPoint('TOPLEFT')
+    local input = panel:CreateFontString(nil, 'OVERLAY')
+    input:SetJustifyH('LEFT')
+    looks:PlaceInput(input, panel)
+    input:SetText('path')
+
+    panel.anchor = CreateFrame('Frame', nil, panel)
+    panel.anchor:SetSize(1, 1)
+    panel.anchor:SetPoint('TOPLEFT', look.rowX, -look.top)
+    panel.rows = {}
+    self.previewPanels[look] = panel
+    return panel
+end
+
+local function updatePanelPreview(self, look, scale)
+    local panel = previewPanel(self, look)
+    local count = math.min(MAX_ROWS, QF.settings.maxSuggestions)
+    local shown = {}
+    for i = 1, count do
+        local row = panel.rows[i]
+        if not row then
+            row = CreateFrame('Frame', nil, panel)
+            looks:CreateRow(row, look)
+            local sample = SAMPLES[(i - 1) % #SAMPLES + 1]
+            row.weight = i == 1 and 1 or 0
+            looks:SetRow(row, {
+                name = sample.name,
+                icon = sample.icon,
+                note = looks:GetTypeName(sample),
+                query = 'path'
+            })
+            panel.rows[i] = row
+        end
+        row:Show()
+        shown[i] = row
+    end
+    for i = count + 1, #panel.rows do
+        panel.rows[i]:Hide()
+    end
+    looks:PlaceRows(look, shown, panel.anchor)
+
+    self.host:SetScale(scale)
+    self.host:ClearAllPoints()
+    self.host:SetPoint('TOPLEFT', self.area, 'TOPLEFT', 12 / scale, -14 / scale)
+    looks:SetResults(panel, count)
+end
+
 settings.UpdatePreview = function (self)
+    local look = looks:Get()
+    self.box:SetShown(not look)
+    self.rowsAnchor:SetShown(not look)
+    for key, panel in pairs(self.previewPanels) do
+        panel:SetShown(key == look)
+    end
+    local previewScale = look and PANEL_PREVIEW_SCALE or PREVIEW_SCALE
+    self.previewNote:SetFormattedText('Shown at %d%% of its size', previewScale * 100 + 0.5)
+    if look then
+        updatePanelPreview(self, look, QF.settings.scale * previewScale)
+        return
+    end
+
     local finder = QF:GetModule('finder')
     local suggestions = QF:GetModule('suggestions')
     local scale = QF.settings.scale * PREVIEW_SCALE
@@ -401,9 +476,9 @@ settings.Create = function (self, parent)
     createLooks(self, frame)
 
     self.scale = createRange(frame, 'scale', 'Size', 0.5, 3, 0.05)
-    self.scale:SetPoint('TOPLEFT', 16, -252)
+    self.scale:SetPoint('TOPLEFT', 16, -360)
     self.maxSuggestions = createRange(frame, 'maxSuggestions', 'Results shown at once', 1, MAX_ROWS, 1)
-    self.maxSuggestions:SetPoint('TOPLEFT', 16, -310)
+    self.maxSuggestions:SetPoint('TOPLEFT', 16, -418)
 
     local resultsHint = widgets:Text(frame, 10, theme.gray)
     resultsHint:SetPoint('TOPLEFT', self.maxSuggestions, 'BOTTOMLEFT', 0, -4)

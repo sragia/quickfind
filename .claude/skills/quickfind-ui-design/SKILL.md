@@ -34,7 +34,7 @@ Keep them in one theme table and use the names, never raw values in a frame's co
 | `danger` | #E5484D | Destructive hover and confirmation, errors |
 | `success` | #4CB782 | Positive state |
 
-**Brand gradient:** #3A28FF, #8418EC, #E21478, #FF2C34, as in the logo. Only as a thin line: under the search field or window header, and as a small mark at the left of the selected row. Never as a fill, on text or on borders. It works because it is rare.
+**Brand gradient:** #3A28FF, #8418EC, #E21478, #FF2C34, as in the logo. Only as a thin line: under the search field or window header, and as a small mark at the left of the selected row. Never as a fill, on text or on borders (except Top Pick). It works because it is rare.
 
 - Text needs a contrast of at least 4.5:1. Check new pairs.
 - Entry types have no colors of their own; the icon already tells entries apart. State is never shown by color alone.
@@ -62,12 +62,16 @@ Keep them in one theme table and use the names, never raw values in a frame's co
 - Highlight the matching letters in the name. When only a search word matched, show that word quietly, so the result makes sense.
 - The best usable result is preselected. Entries that can't be used now come after usable ones, are never preselected while a usable one exists, and say why: "Not learned", "Not in bags", "Ready in 4:12".
 - Exactly one row looks selected. Mouse and keyboard move the same selection.
-- Rows never change height or move while the player reads them.
+- Rows never change height or move while the player reads them (except Top Pick).
 - Long names are cut with "..." before they reach the text at the right.
 - Show Enter, Tab and Esc as quiet hints. The compact style may drop them.
 - Empty states help: before typing, what can be found; without results, repeat the search text and name the next step.
 - The compact style is the same design with smaller sizes, not a second look.
-- Opening and closing take at most 0.15 s, and typing works from the first frame. Moving the selection has no animation.
+- Looks with a panel are defined in `Finder/Looks.lua` (sizes, colors, art). Default and Compact stay as they are.
+- Spellbook and Delve Card use the game's art and font (`STANDARD_TEXT_FONT`) and colors from their own tables.
+- Top Pick is the one exception where the selected row grows (0.15 s, order and total height stay the same) and where the brand gradient is a fill.
+- Art that must stretch goes through `stretched()` in `Finder/Looks.lua`.
+- Opening and closing take at most 0.15 s, and typing works from the first frame. Moving the selection has no animation (except Top Pick).
 
 ## Options
 

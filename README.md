@@ -50,7 +50,7 @@ To open the options type `/qf` or `/quickfind`. One window holds your entries, t
 
 ## **Styles**
 
-You can choose between 2 styles currently of how your results will show up. You can switch between them in Settings
+You can choose between 6 styles currently of how your results will show up. You can switch between them in Settings
 
 ### Default
 
@@ -59,6 +59,22 @@ You can choose between 2 styles currently of how your results will show up. You 
 ### Compact
 
 ![](https://i.imgur.com/SVWMpsb.png)
+
+### Modern
+
+Matches the options window, with the logo's gradient under the search field and your matching letters in pink.
+
+### Top Pick
+
+The selected result is big, with a large icon, and the others are small around it.
+
+### Spellbook
+
+Parchment with gold icon frames and dark text.
+
+### Delve Card
+
+Brown leather with a bronze frame.
 
 ## API
 

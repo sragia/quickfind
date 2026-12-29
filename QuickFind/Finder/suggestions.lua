@@ -6,6 +6,11 @@ local moduleName = 'suggestions'
 local finder = QF:GetModule('finder')
 local suggestions = QF:GetModule(moduleName)
 
+---@class FinderLooks
+local looks = QF:GetModule('finder-looks')
+
+local GROW_TIME = 0.15
+
 suggestions.suggestions = nil
 
 suggestions.style = {
@@ -126,6 +131,7 @@ suggestions.init = function (self)
             self.buttonPool:ReleaseAll()
         end
     end)
+    self:CreatePanelParts()
     QF.utils.animation.diveIn(self.suggestionContainer, 0.2, 0, 20, 'IN',
         self.suggestionContainer.fadeIn)
     QF.utils.animation.diveIn(self.suggestionContainer, 0.2, 0, -20, 'OUT',
@@ -144,6 +150,7 @@ end
 
 suggestions.Show = function (self)
     if (self.suggestionContainer and not InCombatLockdown()) then
+        self:ReleaseRows()
         local left, bottom = finder.editBox:GetRect()
         local scale = finder.container:GetScale()
         self.suggestionContainer:SetScale(scale)
@@ -212,7 +219,37 @@ suggestions.Style = function (self, frame)
     end
 end
 
+---Seconds until it can be used again, nil when there is no cooldown or it is secret
+suggestions.GetCooldown = function (self, data)
+    local start, duration = 0, 0
+    if data.type == QF.LOOKUP_TYPE.SPELL then
+        local spellInfo = C_Spell.GetSpellCooldown(data.spellId)
+        if (spellInfo) then
+            start, duration = spellInfo.startTime, spellInfo.duration
+        end
+    elseif data.type == QF.LOOKUP_TYPE.ITEM or data.type == QF.LOOKUP_TYPE.TOY then
+        start, duration = C_Item.GetItemCooldown(data.itemId)
+    end
+
+    if (not (issecretvalue(start) or issecretvalue(duration)) and start + duration > GetTime()) then
+        return start + duration - GetTime()
+    end
+end
+
+---Why it can't be used at all, nil when it can
+suggestions.GetMissingReason = function (self, data)
+    if (data.type == QF.LOOKUP_TYPE.SPELL and not C_SpellBook.IsSpellInSpellBook(data.spellId)) then
+        return 'Not learned'
+    elseif (data.type == QF.LOOKUP_TYPE.ITEM and C_Item.GetItemCount(data.itemId) <= 0) then
+        return 'Not in bags'
+    end
+end
+
 suggestions.Refresh = function (self, value)
+    if (finder.panel) then
+        self:RefreshPanel(value)
+        return
+    end
     local suggestions = QF.utils.suggestMatch(value, self:GetSuggestions())
     self.buttonPool:ReleaseAll()
     self.activeButtons = {}
@@ -375,25 +412,9 @@ suggestions.ConfigureFrame = function (self, frame)
 
     frame.HandleCD = function (self, suggestionData)
         local setCDText = function ()
-            local start, duration = 0, 0
-            if suggestionData.type == QF.LOOKUP_TYPE.SPELL then
-                local spellInfo = C_Spell.GetSpellCooldown(
-                    suggestionData.spellId)
-                if (spellInfo) then
-                    start, duration = spellInfo.startTime, spellInfo.duration
-                end
-            elseif suggestionData.type == QF.LOOKUP_TYPE.ITEM or
-                suggestionData.type == QF.LOOKUP_TYPE.TOY then
-                start, duration = C_Item.GetItemCooldown(suggestionData.itemId)
-            end
-
-            if (not (issecretvalue(start) or issecretvalue(duration)) and start + duration > GetTime()) then
-                self.cdText:SetText('On CD: ' ..
-                    WrapTextInColorCode(
-                        QF.utils
-                        .formatTime(
-                            start + duration - GetTime()),
-                        'ffc1c1c1'))
+            local cooldown = suggestions:GetCooldown(suggestionData)
+            if (cooldown) then
+                self.cdText:SetText('On CD: ' .. WrapTextInColorCode(QF.utils.formatTime(cooldown), 'ffc1c1c1'))
                 return true
             end
             return false
@@ -505,16 +526,8 @@ suggestions.ConfigureFrame = function (self, frame)
             self:HideSourceIcon()
         end
 
-        if (not onCD) then
-            if (data.type == QF.LOOKUP_TYPE.SPELL) then
-                if (not C_SpellBook.IsSpellInSpellBook(data.spellId)) then
-                    self:SetDisabled()
-                end
-            elseif (data.type == QF.LOOKUP_TYPE.ITEM) then
-                if (C_Item.GetItemCount(data.itemId) <= 0) then
-                    self:SetDisabled()
-                end
-            end
+        if (not onCD and suggestions:GetMissingReason(data)) then
+            self:SetDisabled()
         end
     end
 
@@ -522,10 +535,17 @@ suggestions.ConfigureFrame = function (self, frame)
 end
 
 suggestions.ClearBindings = function (self)
-    ClearOverrideBindings(self.suggestionContainer)
+    -- A click that started combat ends after the lockdown. Search was closed and unbound before it.
+    if (not InCombatLockdown()) then
+        ClearOverrideBindings(self.suggestionContainer)
+    end
 end
 
 suggestions.SelectNext = function (self, reverse)
+    if (finder.panel) then
+        self:SelectNextRow(reverse)
+        return
+    end
     local foundSelected = false
     self.activeButtons = self.activeButtons or {}
     for i = (reverse and #self.activeButtons or 1), (reverse and 1 or
@@ -591,4 +611,189 @@ suggestions.AttachToEditBox = function (self)
     finder.editBox:SetScript('OnTextChanged', function (editbox, changed)
         if (changed) then suggestions:Refresh(editbox:GetText()) end
     end)
+end
+
+-- Results of the looks with a panel
+
+suggestions.CreatePanelParts = function (self)
+    local container = self.suggestionContainer
+    self.rowPools = {}
+    self.rows = {}
+
+    container.panelIn = QF.utils.animation.fade(container, 0.15, 0, 1)
+    container.panelOut = QF.utils.animation.fade(container, 0.15, 1, 0)
+    container.panelOut:SetScript('OnFinished', function ()
+        if (not InCombatLockdown()) then
+            container:Hide()
+            self:ReleaseRows()
+        end
+    end)
+
+    -- A child of the container, so it stops when combat hides that
+    self.driver = CreateFrame('Frame', nil, container)
+    self.driver:Hide()
+    self.driver:SetScript('OnUpdate', function (_, elapsed)
+        self:FollowMouse()
+        self:AnimateRows(elapsed)
+        self:UpdateCooldowns(elapsed)
+    end)
+end
+
+suggestions.ReleaseRows = function (self)
+    for _, pool in pairs(self.rowPools) do
+        pool:ReleaseAll()
+    end
+    self.rows = {}
+    self.selectedRow = nil
+    self.growth = nil
+end
+
+suggestions.ShowPanel = function (self, panel)
+    local container = self.suggestionContainer
+    container.panelOut:Stop()
+    self.buttonPool:ReleaseAll()
+    container:SetScale(finder.container:GetScale())
+    -- Before reading the panel's position, as it has no height until it is laid out
+    self:RefreshPanel('')
+    -- Anchored to UIParent, the panel would be protected in combat if the secure rows depended on it
+    container:SetPoint('TOPLEFT', UIParent, 'BOTTOMLEFT', panel:GetLeft() + panel.look.rowX,
+        panel:GetTop() - panel.look.top)
+    container:Show()
+    container.panelIn:Play()
+    self.driver:Show()
+end
+
+suggestions.HidePanel = function (self)
+    local container = self.suggestionContainer
+    self.driver:Hide()
+    self:ClearBindings()
+    self:ClearSuggestions()
+    if (container:IsShown() and not container.panelOut:IsPlaying()) then
+        container.panelIn:Stop()
+        container.panelOut:Play()
+    end
+end
+
+suggestions.UpdateRow = function (self, row)
+    local data = row.suggestion.data
+    local cooldown = self:GetCooldown(data)
+    local reason = cooldown and 'On CD: ' .. QF.utils.formatTime(cooldown) or self:GetMissingReason(data)
+    row.onCooldown = cooldown ~= nil
+    looks:SetRow(row, {
+        name = data.name,
+        icon = data.icon,
+        note = reason or looks:GetTypeName(data),
+        off = reason ~= nil,
+        query = self.query,
+        sourceIcon = data.sourceIconPath
+    })
+end
+
+suggestions.RefreshPanel = function (self, value)
+    local panel = finder.panel
+    local look = panel.look
+    local pool = self.rowPools[look]
+    if (not pool) then
+        pool = CreateFramePool('BUTTON', self.suggestionContainer, 'SecureActionButtonTemplate')
+        self.rowPools[look] = pool
+    end
+
+    self:ReleaseRows()
+    self.query = strtrim(value)
+    local matches = self.query ~= '' and QF.utils.suggestMatch(value, self:GetSuggestions()) or {}
+    -- The search box is 200 below the top of the screen
+    local fitting = looks:GetMaxRows(look, (UIParent:GetHeight() - 216) / finder.container:GetScale())
+    for i = 1, math.min(#matches, QF.settings.maxSuggestions, fitting) do
+        local row = pool:Acquire()
+        if (not row.look) then
+            looks:CreateRow(row, look)
+        end
+        row.weight = 0
+        row.suggestion = matches[i]
+        self:UpdateRow(row)
+        -- Every row can be clicked, also without moving the mouse first
+        self:SetOnClick(row, row.suggestion)
+        row:Show()
+        self.rows[i] = row
+    end
+
+    if (self.rows[1]) then
+        self:SelectRow(self.rows[1], true)
+    else
+        self:ClearBindings()
+    end
+
+    if (self.query == '') then
+        looks:SetResults(panel, #self.rows, 'What are you looking for?', 'Spells, toys, items, mounts and scripts')
+    else
+        looks:SetResults(panel, #self.rows, 'No results for "' .. self.query:gsub('|', '||') .. '"',
+            'Add your own with /qf')
+    end
+end
+
+suggestions.SelectRow = function (self, row, instant)
+    if (row == self.selectedRow) then return end
+    self.selectedRow = row
+    self:SetOnClick(row, row.suggestion)
+    self.cursorX, self.cursorY = GetCursorPosition()
+
+    local look = row.look
+    if (look.grow and not instant) then
+        self.growth = 0
+        for _, other in ipairs(self.rows) do
+            other.startWeight = other.weight
+        end
+        return
+    end
+    self.growth = nil
+    for _, other in ipairs(self.rows) do
+        looks:SetWeight(other, other == row and 1 or 0)
+    end
+    looks:PlaceRows(look, self.rows, self.suggestionContainer)
+end
+
+suggestions.SelectNextRow = function (self, reverse)
+    local count = #self.rows
+    if (count == 0) then return end
+    local index = tIndexOf(self.rows, self.selectedRow)
+    self:SelectRow(self.rows[(index - 1 + (reverse and -1 or 1)) % count + 1])
+end
+
+---Only a mouse that moves selects. Rows that grow or appear under it don't.
+suggestions.FollowMouse = function (self)
+    local x, y = GetCursorPosition()
+    if (x == self.cursorX and y == self.cursorY) then return end
+    self.cursorX, self.cursorY = x, y
+    for _, row in ipairs(self.rows) do
+        if (row:IsMouseOver()) then
+            self:SelectRow(row)
+            return
+        end
+    end
+end
+
+---All rows move with the same progress, so their heights always add up to the same and the panel keeps its size
+suggestions.AnimateRows = function (self, elapsed)
+    if (not self.growth) then return end
+    self.growth = math.min(1, self.growth + elapsed / GROW_TIME)
+    local progress = 1 - (1 - self.growth) ^ 2
+    for _, row in ipairs(self.rows) do
+        local target = row == self.selectedRow and 1 or 0
+        looks:SetWeight(row, row.startWeight + (target - row.startWeight) * progress)
+    end
+    looks:PlaceRows(self.selectedRow.look, self.rows, self.suggestionContainer)
+    if (self.growth == 1) then
+        self.growth = nil
+    end
+end
+
+suggestions.UpdateCooldowns = function (self, elapsed)
+    self.elapsed = (self.elapsed or 0) + elapsed
+    if (self.elapsed < 1) then return end
+    self.elapsed = 0
+    for _, row in ipairs(self.rows) do
+        if (row.onCooldown) then
+            self:UpdateRow(row)
+        end
+    end
 end
