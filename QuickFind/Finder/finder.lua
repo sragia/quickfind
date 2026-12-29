@@ -7,6 +7,9 @@ local suggestions = QF:GetModule('suggestions')
 ---@class FinderLooks
 local looks = QF:GetModule('finder-looks')
 
+-- The results are placed while the search box is still this far above its place
+finder.diveDistance = 20
+
 finder.style = {
     [QF.styles.DEFAULT] = {
         width = 270,
@@ -121,7 +124,7 @@ finder.CreateSearchBox = function (self)
     self.container.panelOut = QF.utils.animation.fade(self.container, 0.15, 1, 0)
     self.container.panelOut:SetScript('OnFinished', function () self.container:Hide() end)
 
-    QF.utils.animation.diveIn(self.container, 0.2, 0, 20, 'IN', self.container.fadeIn)
+    QF.utils.animation.diveIn(self.container, 0.2, 0, self.diveDistance, 'IN', self.container.fadeIn)
     QF.utils.animation.diveIn(self.container, 0.2, 0, -20, 'OUT', self.container.fadeOut)
 end
 

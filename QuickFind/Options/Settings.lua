@@ -405,7 +405,7 @@ settings.UpdatePreview = function (self)
     self.host:SetScale(scale)
     finder.Style({ editBox = self.box, style = finder.style })
     self.rowsAnchor:ClearAllPoints()
-    self.rowsAnchor:SetPoint('TOPLEFT', self.box, 'BOTTOMLEFT', style.leftPoint, style.bottomPoint)
+    self.rowsAnchor:SetPoint('TOPLEFT', self.box, 'BOTTOMLEFT', style.leftPoint, style.bottomPoint + finder.diveDistance)
 
     local count = math.min(MAX_ROWS, QF.settings.maxSuggestions)
     for i = 1, count do

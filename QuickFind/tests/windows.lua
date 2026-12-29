@@ -96,6 +96,25 @@ test('the preview follows the settings and binds nothing', function()
     assertEquals(enter, GetBindingAction('ENTER', true))
 end)
 
+test('the preview leaves the same gap under the search box as the search', function()
+    local finder, suggestions = QF:GetModule('finder'), QF:GetModule('suggestions')
+    local page = openSettings()
+    QF.data = { gap = { type = 'MOUNT', mountName = 'm', name = 'Testmount', tags = '', icon = 134400, created = 1 } }
+    for _, style in ipairs({ QF.styles.DEFAULT, QF.styles.COMPACT }) do
+        QF.settings:SetValue('style', style)
+        finder:ShowFinder()
+        Mecha.AdvanceTime(0.5)
+        Mecha.Type('testmount')
+        Mecha.FinishAnimations()
+        local gap = finder.editBox:GetBottom() - suggestions.activeButtons[1]:GetTop()
+        finder:HideFinder()
+        Mecha.AdvanceTime(0.5)
+        page:UpdatePreview()
+        local preview = page.box:GetBottom() - page.previewRows[1]:GetTop()
+        assertTrue(math.abs(gap - preview) < 0.1)
+    end
+end)
+
 test('a refused keybind restores the button and says why', function()
     Mecha.LeaveCombat()
     local page = openSettings()
