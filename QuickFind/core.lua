@@ -196,16 +196,6 @@ QF.getAllSuggestions = function (self, filters, maxSuggestions, ignoreSources)
     return filtered
 end
 
-QF.GetNumSuggestions = function (self)
-    local suggestions = self:getAllSuggestions()
-    local i = 0
-    for _ in pairs(suggestions) do
-        i = i + 1
-    end
-
-    return i
-end
-
 QF.handler:RegisterEvent('ADDON_LOADED')
 QF.handler:RegisterEvent('PLAYER_LOGOUT')
 QF.handler:SetScript('OnEvent', function (self, event, ...)

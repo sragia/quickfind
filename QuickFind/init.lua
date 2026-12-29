@@ -4,10 +4,43 @@ local QF = select(2, ...)
 ---@class ExalityFrames
 local EXFrames = QF.EXFrames
 
+-- Poppins has no Cyrillic, Chinese or Korean letters
+local locale = GetLocale()
+QF.optionsFont = (locale == 'ruRU' or locale == 'koKR' or locale == 'zhCN' or locale == 'zhTW') and STANDARD_TEXT_FONT
+    or [[Interface/Addons/QuickFind/Media/Font/Poppins.ttf]]
+
 EXFrames:Configure({
     logoPath = [[Interface/Addons/QuickFind/Media/Texture/logo_icon.png]],
-    defaultFontPath = [[Interface/Addons/QuickFind/Media/Font/Poppins.ttf]],
+    defaultFontPath = QF.optionsFont,
 })
+
+QF.theme = {
+    white = { 242 / 255, 243 / 255, 248 / 255, 1 },
+    text = { 242 / 255, 243 / 255, 248 / 255, 1 },
+    textMuted = { 156 / 255, 162 / 255, 184 / 255, 1 },
+    backgroundLight = { 33 / 255, 36 / 255, 49 / 255, 1 },
+    background = { 20 / 255, 22 / 255, 30 / 255, 1 },
+    backgroundDeep = { 13 / 255, 14 / 255, 19 / 255, 1 },
+    backgroundPanel = { 33 / 255, 36 / 255, 49 / 255, 0.4 },
+    faded = { 33 / 255, 36 / 255, 49 / 255, 1 },
+    gray = { 127 / 255, 134 / 255, 159 / 255, 1 },
+    border = { 47 / 255, 52 / 255, 70 / 255, 1 },
+    borderActive = { 208 / 255, 28 / 255, 98 / 255, 1 },
+    accent = { 208 / 255, 28 / 255, 98 / 255, 1 },
+    accentLight = { 230 / 255, 58 / 255, 124 / 255, 1 },
+    accentDark = { 163 / 255, 18 / 255, 75 / 255, 1 },
+    inProgress = { 163 / 255, 18 / 255, 75 / 255, 1 },
+    danger = { 229 / 255, 72 / 255, 77 / 255, 1 },
+    dangerHover = { 229 / 255, 72 / 255, 77 / 255, 1 },
+    success = { 76 / 255, 183 / 255, 130 / 255, 1 },
+    violet = { 132 / 255, 24 / 255, 236 / 255, 1 },
+    violetLight = { 155 / 255, 59 / 255, 245 / 255, 1 },
+    violetDark = { 106 / 255, 18 / 255, 191 / 255, 1 },
+    navSelected = { 43 / 255, 26 / 255, 72 / 255, 1 },
+    match = { 255 / 255, 121 / 255, 171 / 255, 1 },
+    previewBackdrop = { 69 / 255, 76 / 255, 99 / 255, 1 },
+}
+EXFrames:SetTheme(QF.theme)
 
 QuickFind = {}
 QuickFindData = {}
@@ -46,11 +79,29 @@ QF.cache = {
 
 QF.textures = {
     icon = {
-        edit = [[Interface/Addons/QuickFind/Media/Texture/Frames/edit]],
-        disable = [[Interface/Addons/QuickFind/Media/Texture/Frames/disableIcon]],
         interfaceSettings = [[Interface/Addons/QuickFind/Media/Texture/Frames/interfaceSettingsIcon]],
-        boss = [[Interface/Addons/QuickFind/Media/Texture/Frames/bossIcon]],
-        reset = [[Interface/Addons/QuickFind/Media/Texture/Frames/reset]]
+        boss = [[Interface/Addons/QuickFind/Media/Texture/Frames/bossIcon]]
+    },
+    box = {
+        fill = [[Interface/Addons/QuickFind/Media/Texture/Frames/box-fill.png]],
+        border = [[Interface/Addons/QuickFind/Media/Texture/Frames/box-border.png]],
+    },
+    ui = {
+        boss = [[Interface/Addons/QuickFind/Media/Texture/Icons/boss.png]],
+        check = [[Interface/Addons/QuickFind/Media/Texture/Icons/check.png]],
+        close = [[Interface/Addons/QuickFind/Media/Texture/Icons/close.png]],
+        code = [[Interface/Addons/QuickFind/Media/Texture/Icons/code.png]],
+        edit = [[Interface/Addons/QuickFind/Media/Texture/Icons/edit.png]],
+        eye = [[Interface/Addons/QuickFind/Media/Texture/Icons/eye.png]],
+        eyeOff = [[Interface/Addons/QuickFind/Media/Texture/Icons/eye-off.png]],
+        gear = [[Interface/Addons/QuickFind/Media/Texture/Icons/gear.png]],
+        mount = [[Interface/Addons/QuickFind/Media/Texture/Icons/mount.png]],
+        panel = [[Interface/Addons/QuickFind/Media/Texture/Icons/panel.png]],
+        plus = [[Interface/Addons/QuickFind/Media/Texture/Icons/plus.png]],
+        portal = [[Interface/Addons/QuickFind/Media/Texture/Icons/portal.png]],
+        search = [[Interface/Addons/QuickFind/Media/Texture/Icons/search.png]],
+        toy = [[Interface/Addons/QuickFind/Media/Texture/Icons/toy.png]],
+        user = [[Interface/Addons/QuickFind/Media/Texture/Icons/user.png]],
     },
     styles = {
         compact = {
@@ -65,20 +116,6 @@ QF.default = {
     unknownIcon = [[Interface/Addons/QuickFind/Media/Texture/unknownIcon]],
     barBg = [[Interface/Addons/QuickFind/Media/Texture/bar]],
     barBorderGlow = [[Interface/Addons/QuickFind/Media/Texture/bar-border-glow]],
-    logoBg = [[Interface/Addons/QuickFind/Media/Texture/Frames/logoBg]],
-    windowBg = [[Interface/Addons/QuickFind/Media/Texture/Frames/windowBg]],
-    closeWithSettings = [[Interface/Addons/QuickFind/Media/Texture/Frames/closeBtn]],
-    expandBtn = [[Interface/Addons/QuickFind/Media/Texture/Frames/expand-btn]],
-    expandBtnHighlight = [[Interface/Addons/QuickFind/Media/Texture/Frames/expand-highlight]],
-    closeNoSettings = [[Interface/Addons/QuickFind/Media/Texture/Frames/closeBtnNoSettings]],
-    closeIcon = [[Interface/Addons/QuickFind/Media/Texture/Frames/closeIcon]],
-    settingsBg = [[Interface/Addons/QuickFind/Media/Texture/Frames/settingsBg]],
-    settingsIcon = [[Interface/Addons/QuickFind/Media/Texture/Frames/settingsIcon]],
-    chevronDown = [[Interface/Addons/QuickFind/Media/Texture/Frames/chevronDown]],
-    optionOpenBg = [[Interface/Addons/QuickFind/Media/Texture/Frames/optionOpenBg]],
-    optionClosedBg = [[Interface/Addons/QuickFind/Media/Texture/Frames/optionClosedBg]],
-    optionBodyBg = [[Interface/Addons/QuickFind/Media/Texture/Frames/optionBodyBg]],
-    toggle = [[Interface/Addons/QuickFind/Media/Texture/Frames/toggle]],
     maxSuggestions = 5,
     scale = 1.35,
     tagColors = {

@@ -18,25 +18,19 @@ Esentially what this is, is a quick way to find some kind of action you want to 
 
 Currently there are some presets you can use to remove the need to adding everything yourself
 
-To access it type `/qf` and press **Presets** button at top right of the window.
+Type `/qf` and switch them on or off in the sidebar.
 
 #### Currently available presets
 
-![](https://i.imgur.com/M3vgGVH.png)
-
 - **Mounts** - Shows all of your mounts that you have learned. At the moment, you need to reload/relog to show mounts that you have learned in the current session
-- **Instance Portals** - Shows all portals to the dungeons/raids that are available. Currently there's 2 of the Siege of Boralus ones listed (horde/alliance) so just chose currect one or disable one you don't need. Maybe will fix it SoonTM
+- **Instance Portals** - Shows all portals to the dungeons/raids that are available. Currently there's 2 of the Siege of Boralus ones listed (horde/alliance) so just chose currect one or hide one you don't need. Maybe will fix it SoonTM
 - **Bosses** - Pulls up boss in your Encounter Journal quickly
 - **Interface Panels** - Allows you to open different interface windows quickly. Also works with all of your addons that have been added to Interface - Addons
 - **Toys** - All of your learned toys
 
-Presets can be editted or disabled individually too. Like mentioned for instance portals, you can disable portal completely if you don't want to see it. Or if you want to change the name or add some more keywords to search with you can do that.
+Preset entries can be changed or hidden individually too. Like mentioned for instance portals, you can hide a portal completely if you don't want to see it. Or if you want to change the name or add some more search words you can do that.
 
-![](https://i.imgur.com/nSts2hv.gif)
-
-If you disable something that you want back, you can revert all changes for that specific preset or all presets in Presets window.
-
-![](https://i.imgur.com/aJQP0zr.png)
+Hidden entries are listed under **Hidden** in the sidebar, where you can show one or all of them again. A preset entry you changed can be brought back with **Reset to Preset**.
 
 ### **How does this thing works?**
 
@@ -46,18 +40,13 @@ By default nothing will be here. Use previously mentioned Presets feature to add
 
 ![](https://i.imgur.com/JomCIfM.png)
 
-To open setting type `/qf` or `/quickfind`. Here you can manage all your search results.
+To open the options type `/qf` or `/quickfind`. One window holds your entries, the presets and the settings.
 
-As of writing this you have these options:
-
-- Type - What kind of action this will be - Spell, Item, Toy, Mount or Lua
-- Spell ID - For Spell types only. Spell ID you want to cast when this action is actived
-- Mount Name - For Mount types only. Name of the mount you want to summon
-- Item ID - For Item and Toy types. Same as spell ID, will use this item when activated
-- Name - What name you want to see when suggestion is shown
-- Tags - Additional text that is being used for search. Maybe you don't want to start typing long name like Court of Stars, but just want to type "cos", add it here and it will find it
-- Icon ID - Icon ID that is shown next to the result. Can be easily found on sites like Wowhead
-- Open Editor (Lua only) allows you to write some script that you want to be executed when this suggestion is activated. This currently is not executed in secure environment.
+- **Adding** - Type a name to find your spells, items in your bags, toys and mounts, then press **Add**. A spell or item ID works too. You can also drag a spell, item or mount into the window.
+- **Name** - What name you want to see when suggestion is shown
+- **Search words** - Additional text that is being used for search. Maybe you don't want to start typing long name like Court of Stars, but just want to type "cos", add it here and it will find it
+- **Icon** - Pick the icon shown next to the result
+- **Write a Script** - Allows you to write some script that you want to be executed when this suggestion is activated. This currently is not executed in secure environment.
 
 ## **Styles**
 

@@ -29,14 +29,14 @@ Presets/Bosses.lua
 Presets.lua
 
 # Options
-Options/Frames/Window.lua
-Options/Frames/Inputs/Text.lua
-Options/Frames/Inputs/Dropdown.lua
-Options/Frames/Inputs/Tooltip.lua
-Options/Frames/Inputs/Button.lua
-Options/Frames/Inputs/Toggle.lua
-Options/Frames/Inputs/LuaEditor.lua
-Options/Frames/OptionContainer.lua
+Options/Model.lua
+Options/Widgets.lua
+Options/Toast.lua
+Options/Sidebar.lua
+Options/List.lua
+Options/EditPanel.lua
+Options/ScriptEditor.lua
+Options/Settings.lua
 Options/Core.lua
 
 # Finder

@@ -16,6 +16,14 @@ local BUILD_TIME_BUDGET_MS = 10
 -- spellID -> { [presetName] = true } while client spell data is still loading
 local pendingSpellPresets = {}
 
+local PRESET_ORDER = {
+    ['Instance Portals'] = 1,
+    ['Interface Panels'] = 2,
+    ['Mounts'] = 3,
+    ['Toys'] = 4,
+    ['Bosses'] = 5
+}
+
 local function addPresetInfo(data, ID, name)
     return QF.utils.shallowCloneMerge(data, {
         isPreset = true,
@@ -231,6 +239,7 @@ presets.resumeBuild = function (self)
     else
         self._buildCo = nil
         self._buildScheduled = false
+        self:SetValue('built', true)
     end
 end
 
@@ -256,8 +265,7 @@ presets.addToData = function (self, preset)
     QF:SaveData(id, QF.utils.shallowCloneMerge(preset, {
         id = id,
         created = time(),
-        isPreset = false,
-        isNew = true
+        isPreset = false
     }))
     return id
 end
@@ -287,6 +295,16 @@ presets.setDisabledPreset = function (self, presetName, presetID)
     QF.disabledPresets:SetValue(presetName, QF.disabledPresets[presetName])
 end
 
+---Show a hidden preset entry again
+---@param self Presets
+---@param presetName string
+---@param presetID string
+presets.showEntry = function (self, presetName, presetID)
+    if not QF.disabledPresets[presetName] then return end
+    QF.disabledPresets[presetName][presetID] = nil
+    QF.disabledPresets:SetValue(presetName, QF.disabledPresets[presetName])
+end
+
 ---Is specific preset disabled
 ---@param self Presets
 ---@param presetName string
@@ -295,6 +313,21 @@ end
 presets.isDisabledPreset = function (self, presetName, presetID)
     return QF.disabledPresets[presetName] and
         QF.disabledPresets[presetName][presetID]
+end
+
+---Entries the player has hidden
+---@param self Presets
+---@return table[]
+presets.getHidden = function (self)
+    local hidden = {}
+    for name in pairs(QF.presets) do
+        for _, data in pairs(QF.builtPresets[name] or {}) do
+            if self:isDisabledPreset(name, data.presetID) then
+                table.insert(hidden, data)
+            end
+        end
+    end
+    return hidden
 end
 
 ---Reset all or specific disabled presets
@@ -329,6 +362,11 @@ presets.getAvailable = function (self)
     for name, data in pairs(QF.presets) do
         table.insert(available, { name = name, description = data.description })
     end
+    table.sort(available, function (a, b)
+        local first, second = PRESET_ORDER[a.name] or math.huge, PRESET_ORDER[b.name] or math.huge
+        if first ~= second then return first < second end
+        return a.name < b.name
+    end)
 
     return available
 end
