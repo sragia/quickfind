@@ -147,6 +147,14 @@ local function createFooter(self, main)
     self.showAll:SetPoint('RIGHT')
 end
 
+local function drop(self)
+    local data = model:FromCursor()
+    if not data then return end
+    ClearCursor()
+    self.dropZone:Hide()
+    self:AddEntry(data)
+end
+
 local function createDropZone(self, main)
     local zone = CreateFrame('Frame', nil, main)
     zone:SetAllPoints()
@@ -170,15 +178,56 @@ local function createDropZone(self, main)
     zone.text:SetWidth(460)
     zone.text:SetJustifyH('CENTER')
 
-    local function drop()
-        local data = model:FromCursor()
-        if not data then return end
+    zone:SetScript('OnReceiveDrag', function () drop(self) end)
+    zone:SetScript('OnMouseUp', function () drop(self) end)
+end
+
+---Lies over the drop zone while an action from a bar can go back to its slot.
+---Blizzard's secure handler places it: PlaceAction from here would taint the action button.
+---Has no tie to the window, which would make the window protected.
+local function createSlotCatcher(self)
+    local catcher = CreateFrame('Frame', nil, UIParent, 'SecureHandlerDragTemplate')
+    catcher:EnableMouse(true)
+    catcher:SetAttribute('_onreceivedrag', [[ return 'action', self:GetAttribute('slot') ]])
+    catcher:HookScript('OnReceiveDrag', function ()
         ClearCursor()
-        zone:Hide()
-        self:AddEntry(data)
+        self:AddEntry(catcher.data)
+    end)
+    catcher:SetScript('OnMouseUp', function () drop(self) end)
+    return catcher
+end
+
+local function hideSlotCatcher(self)
+    if self.slotCatcher and self.slotCatcher:IsShown() then
+        self.slotCatcher:Hide()
     end
-    zone:SetScript('OnReceiveDrag', drop)
-    zone:SetScript('OnMouseUp', drop)
+end
+
+local function showSlotCatcher(self, slot, data)
+    self.slotCatcher = self.slotCatcher or createSlotCatcher(self)
+    local catcher, zone = self.slotCatcher, self.dropZone
+    local scale = zone:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    local left, bottom, width, height = zone:GetRect()
+    catcher:ClearAllPoints()
+    catcher:SetPoint('BOTTOMLEFT', UIParent, 'BOTTOMLEFT', left * scale, bottom * scale)
+    catcher:SetSize(width * scale, height * scale)
+    catcher:SetFrameStrata(zone:GetFrameStrata())
+    catcher:SetFrameLevel(zone:GetFrameLevel() + 10)
+    catcher:SetAttribute('slot', slot)
+    catcher.data = data
+    catcher:Show()
+end
+
+local function hookActionBars(self)
+    hooksecurefunc('PickupAction', function (slot)
+        hideSlotCatcher(self)
+        if InCombatLockdown() or not self.window:IsShown() or C_ActionBar.HasAction(slot) then return end
+        local data = model:FromCursor()
+        if data then
+            showSlotCatcher(self, slot, data)
+        end
+    end)
+    hooksecurefunc('PlaceAction', function () hideSlotCatcher(self) end)
 end
 
 local function updateDropZone(self)
@@ -193,10 +242,14 @@ local function registerEvents(self)
     if self.registered then return end
     self.registered = true
     local handlers = {
-        CURSOR_CHANGED = function () updateDropZone(self) end,
+        CURSOR_CHANGED = function ()
+            hideSlotCatcher(self)
+            updateDropZone(self)
+        end,
         BAG_UPDATE_DELAYED = function () self:Refresh() end,
         SPELLS_CHANGED = function () self:Refresh() end,
         PLAYER_REGEN_DISABLED = function ()
+            hideSlotCatcher(self)
             settings:StopListening()
             editPanel:CloseIconPicker()
         end
@@ -276,6 +329,7 @@ options.SetupWindow = function (self)
     script:SetFrameLevel(main:GetFrameLevel() + 90)
 
     createDropZone(self, main)
+    hookActionBars(self)
 
     local toastFrame = toast:Create(main)
     toastFrame:SetFrameLevel(main:GetFrameLevel() + 110)
@@ -290,6 +344,7 @@ options.SetupWindow = function (self)
     end)
     window:HookScript('OnHide', function ()
         unregisterEvents(self)
+        hideSlotCatcher(self)
         settings:StopListening()
         editPanel:CloseIconPicker()
         editPanel:Close()
